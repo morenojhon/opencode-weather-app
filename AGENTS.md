@@ -1,23 +1,36 @@
 # AGENTS.md
 
-Early-stage Bun CLI for weather lookup (Open-Meteo). `index.ts` is still `bun init` boilerplate; `README.md` describes intended behavior (Spanish menu, default city, saved city list, °C settings), not what is implemented yet.
+Bun CLI (Spanish UI) that shows the current temperature for saved cities via Open-Meteo: geocoding first, then forecast. Entrypoint is `index.ts` (menu loop); logic lives in `src/`.
 
 ## Commands
 
-- `bun run typecheck` — runs `bun check`, Bun's built-in TS checker (**not** `tsc`; do not swap in `tsc --noEmit`).
-- `bun index.ts` — run the app.
-- `bun build --compile ./index.ts --outfile weather` — produce the single executable the project targets. No build script exists yet; add one to `package.json` if you change the entrypoint.
-- No lint, formatter, or test setup exists. Don't introduce ESLint/Prettier/Jest unprompted; if tests are needed, use `bun test` (Bun-native, `*.test.ts`).
+- `bun run dev` (or `bun run start`) — run the app.
+- `bun run typecheck` — `bun check`, Bun's native checker (**not** `tsc`; don't swap in `tsc --noEmit`).
+- `bun test` — store/api unit tests plus an integration test that spawns the CLI.
+- `bun run build` — `bun build --compile ./index.ts --outfile dist/weather` (`.exe` on Windows; `dist/` is gitignored).
+- Smoke test non-interactively by piping one answer per line: `@("3","Ottawa","1","9") | bun index.ts` (add city, show default weather, exit).
+
+## Input quirk (read before touching prompts)
+
+Bun's `readline/promises` hangs after the first `question()` when stdin is a pipe. `src/ui.ts` detects `!process.stdin.isTTY` and consumes all piped lines up front; keep that branch or the smoke test and binary automation break. `src/cli.test.ts` guards this.
+
+## Layout
+
+- `src/store.ts` — config at `~/.weather-cli/config.json`: `{ unit: "c" | "f", defaultCity: string | null, cities: City[] }`. Writes are atomic (tmp + rename); missing/corrupt/invalid config falls back to an empty config without deleting the file. `defaultCity` is a name resolved against `cities`, never a duplicated copy.
+- `src/api.ts` — geocoding (`count=1&language=es&format=json`) then forecast (`current=temperature_2m`, plus `temperature_unit=fahrenheit` for `"f"`); 10 s abort signal; `fetch` is injectable via options for tests.
+- `src/ui.ts` — menu matching the README exactly (options 1-5, 8, 9), weather cards, prompts, numbered-list helper.
+- Saved coordinates are reused, so options 1 and 2 make only the forecast request per city.
 
 ## TypeScript quirks (tsconfig is strict + unusual)
 
 - `verbatimModuleSyntax` — type-only imports must be `import type { X } from ...`, otherwise the import is emitted and fails at runtime.
-- `noUncheckedIndexedAccess` — `arr[0]` is `T | undefined`. Geocoding/forecast JSON parsing will hit this; narrow or throw instead of casting.
-- `allowImportingTsExtensions` + `moduleResolution: "bundler"` — relative imports may include explicit `.ts`; they also resolve without extension.
+- `noUncheckedIndexedAccess` — `arr[0]` is `T | undefined`; narrow (as done for geocoding results) instead of casting.
+- `allowImportingTsExtensions` + `moduleResolution: "bundler"` — relative imports use explicit `.ts` extensions throughout.
 - `typescript` is a `peerDependency` (`^7`), auto-installed by Bun. Do not move it to `devDependencies` or pin an older major.
 
-## Domain notes
+## Conventions
 
-- Lookup is two HTTP calls: geocoding (`geocoding-api.open-meteo.com/v1/search`) then forecast (`api.open-meteo.com/v1/forecast`); both examples are in the README. Use `language=es` to match the UI.
-- Keep user-facing strings in Spanish and preserve the menu layout in the README; it is the product spec.
-- No persistence layer, settings module, or city storage exists yet — `index.ts` is the only source file. Don't assume config paths or file formats; decide and document them when implementing.
+- UI strings in Spanish; identifiers and comments in English.
+- The README menu is the product spec: keep widths/labels and the 1-5, 8, 9 numbering (6 and 7 are intentionally unused).
+- No runtime dependencies — use Bun/Node built-ins (`fetch`, `node:fs/promises`, `node:readline/promises`) instead of adding libraries.
+- No lint/formatter configured; don't add ESLint/Prettier unless asked.

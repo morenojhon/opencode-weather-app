@@ -4,6 +4,8 @@ node_modules
 # output
 out
 dist
+weather
+weather.exe
 *.tgz
 
 # code coverage
