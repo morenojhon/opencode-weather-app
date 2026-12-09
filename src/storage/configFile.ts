@@ -1,9 +1,11 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { City, Config, Unit } from "./types.ts";
+import type { City } from "../types/City.ts";
+import type { Config } from "../types/Config.ts";
+import { sameName } from "../utils/strings.ts";
 
-const DEFAULT_CONFIG_PATH = join(homedir(), ".weather-cli", "config.json");
+export const DEFAULT_CONFIG_PATH = join(homedir(), ".weather-cli", "config.json");
 
 export function getConfigPath(): string {
   return DEFAULT_CONFIG_PATH;
@@ -35,55 +37,6 @@ export async function saveConfig(config: Config, path: string = DEFAULT_CONFIG_P
   await rename(temporaryPath, path);
 }
 
-export function findCity(config: Config, name: string): City | undefined {
-  return config.cities.find((city) => sameName(city.name, name));
-}
-
-export async function addCity(city: City, path: string = DEFAULT_CONFIG_PATH): Promise<Config> {
-  const config = await loadConfig(path);
-  const alreadySaved = config.cities.some((saved) => sameName(saved.name, city.name));
-  config.cities = alreadySaved
-    ? config.cities.map((saved) => (sameName(saved.name, city.name) ? city : saved))
-    : [...config.cities, city];
-  await saveConfig(config, path);
-  return config;
-}
-
-export async function removeCity(name: string, path: string = DEFAULT_CONFIG_PATH): Promise<Config> {
-  const config = await loadConfig(path);
-  config.cities = config.cities.filter((city) => !sameName(city.name, name));
-  if (config.defaultCity && sameName(config.defaultCity, name)) {
-    config.defaultCity = null;
-  }
-  await saveConfig(config, path);
-  return config;
-}
-
-export async function setDefaultCity(name: string, path: string = DEFAULT_CONFIG_PATH): Promise<Config> {
-  const config = await loadConfig(path);
-  const city = findCity(config, name);
-  if (!city) {
-    throw new Error(`La ciudad "${name}" no está guardada.`);
-  }
-  config.defaultCity = city.name;
-  await saveConfig(config, path);
-  return config;
-}
-
-export async function setUnit(unit: Unit, path: string = DEFAULT_CONFIG_PATH): Promise<Config> {
-  const config = await loadConfig(path);
-  config.unit = unit;
-  await saveConfig(config, path);
-  return config;
-}
-
-export function sameName(left: string, right: string | null | undefined): boolean {
-  if (!right) {
-    return false;
-  }
-  return left.trim().toLowerCase() === right.trim().toLowerCase();
-}
-
 function normalizeConfig(value: unknown): Config {
   const config = emptyConfig();
   if (!isRecord(value)) {
@@ -102,7 +55,7 @@ function normalizeConfig(value: unknown): Config {
       return city ? [city] : [];
     });
   }
-  if (config.defaultCity && !findCity(config, config.defaultCity)) {
+  if (config.defaultCity && !config.cities.some((city) => sameName(city.name, config.defaultCity))) {
     config.defaultCity = null;
   }
   return config;

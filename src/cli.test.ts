@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 test("renders the menu and exits cleanly with piped input", async () => {
-  const proc = Bun.spawn(["bun", "index.ts"], {
+  const proc = Bun.spawn(["bun", "src/index.ts"], {
     cwd: join(import.meta.dir, ".."),
     stdin: new TextEncoder().encode("9\n"),
     stdout: "pipe",

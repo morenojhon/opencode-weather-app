@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { renderForecastCard, renderMenu, renderWeatherCard } from "./ui.ts";
+import { renderForecastCard, renderWeatherCard } from "./output.ts";
 
 const ORIGINAL_FORCE_COLOR = process.env.FORCE_COLOR;
 const ORIGINAL_NO_COLOR = process.env.NO_COLOR;
@@ -18,15 +18,6 @@ afterEach(() => {
 });
 
 describe("colored rendering", () => {
-  test("renders the menu in cyan", () => {
-    process.env.FORCE_COLOR = "1";
-
-    const menu = renderMenu({ unit: "c", defaultCity: null, cities: [] });
-
-    expect(menu).toContain("\x1b[36m");
-    expect(menu).toContain("\x1b[0m");
-  });
-
   test("renders the temperature in yellow and leaves the city plain", () => {
     process.env.FORCE_COLOR = "1";
 

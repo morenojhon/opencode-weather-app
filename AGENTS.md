@@ -1,25 +1,31 @@
 # AGENTS.md
 
-Bun CLI (Spanish UI) that shows the current temperature for saved cities via Open-Meteo: geocoding first, then forecast. Entrypoint is `index.ts` (menu loop); logic lives in `src/`.
+Bun CLI (Spanish UI) that shows the current temperature for saved cities via Open-Meteo: geocoding first, then forecast. Entrypoint is `src/index.ts` (menu loop); logic is layered under `src/`.
 
 ## Commands
 
 - `bun run dev` (or `bun run start`) — run the app.
 - `bun run typecheck` — `bun check`, Bun's native checker (**not** `tsc`; don't swap in `tsc --noEmit`).
-- `bun test` — store/api unit tests plus an integration test that spawns the CLI.
-- `bun run build` — `bun build --compile ./index.ts --outfile dist/weather` (`.exe` on Windows; `dist/` is gitignored).
-- Smoke test non-interactively by piping one answer per line: `@("3","Ottawa","1","9") | bun index.ts` (add city, show default weather, exit).
+- `bun test` — API, storage, presentation and utils unit tests plus an integration test that spawns the CLI.
+- `bun run build` — `bun build --compile ./src/index.ts --outfile dist/weather` (`.exe` on Windows; `dist/` is gitignored).
+- Smoke test non-interactively by piping one answer per line: `@("3","Ottawa","1","9") | bun src/index.ts` (add city, show default weather, exit).
 
 ## Input quirk (read before touching prompts)
 
-Bun's `readline/promises` hangs after the first `question()` when stdin is a pipe. `src/ui.ts` detects `!process.stdin.isTTY` and consumes all piped lines up front; keep that branch or the smoke test and binary automation break. `src/cli.test.ts` guards this.
+Bun's `readline/promises` hangs after the first `question()` when stdin is a pipe. `src/presentation/input.ts` detects `!process.stdin.isTTY` and consumes all piped lines up front; keep that branch or the smoke test and binary automation break. `src/cli.test.ts` guards this.
 
 ## Layout
 
-- `src/store.ts` — config at `~/.weather-cli/config.json`: `{ unit: "c" | "f", defaultCity: string | null, cities: City[] }`. Writes are atomic (tmp + rename); missing/corrupt/invalid config falls back to an empty config without deleting the file. `defaultCity` is a name resolved against `cities`, never a duplicated copy.
-- `src/api.ts` — geocoding (`count=1&language=es&format=json`) then forecast (`current=temperature_2m`, plus `temperature_unit=fahrenheit` for `"f"`); 10 s abort signal; `fetch` is injectable via options for tests. The 7-day forecast uses `daily=temperature_2m_max,temperature_2m_min&forecast_days=7&timezone=auto` so the days follow the city's local time.
-- `src/ui.ts` — menu matching the README exactly (options 1-9; 6 and 7 are the 7-day forecasts), weather cards, forecast card (max/min in yellow, first day labelled `hoy`), prompts, numbered-list helper. Menu and prompts are cyan, the temperature is yellow.
-- `src/colors.ts` — ANSI helpers (`cyan`, `yellow`, `green`, `red`); no dependencies. Color switches off when `stdout` is not a TTY, `NO_COLOR` is set, or `TERM=dumb` (`FORCE_COLOR` overrides), so piped output and tests stay plain.
+- `src/index.ts` — entrypoint: creates the prompter, handles SIGINT, renders the menu and dispatches options 1-9 to `src/actions/`.
+- `src/actions/` — one file per user action (`getWeather`, `getForecast`, `addCity`, `removeCity`, `setDefaultCity`, `setUnit`, `listCities`); mutating actions return the updated `Config`.
+- `src/presentation/` — `input.ts` (prompter + piped-stdin quirk), `menu.ts` (menu and settings rendering plus `parseMenuOption`), `output.ts` (weather/forecast cards, city list, success/warning/error messages).
+- `src/storage/` — `configFile.ts` handles `~/.weather-cli/config.json`: `{ unit: "c" | "f", defaultCity: string | null, cities: City[] }`, atomic writes (tmp + rename), and fallback to an empty config without deleting missing/corrupt/invalid files. `defaultCity` is a name resolved against `cities`, never a duplicated copy. `citiesStorage.ts` holds find/add/remove/setDefault; `settingsStorage.ts` holds `setUnit`.
+- `src/api/` — `client.ts` centralizes `fetch`, the 10 s abort signal and error messages (`fetch` is injectable via options for tests). `geocoding.ts` uses `count=1&language=es&format=json`; `weather.ts` uses `current=temperature_2m` (plus `temperature_unit=fahrenheit` for `"f"`) and `daily=temperature_2m_max,temperature_2m_min&forecast_days=7&timezone=auto` so the days follow the city's local time.
+- `src/types/` — `City`, `Config`/`Unit`, `Weather`/`DailyForecast`, `MenuOption`.
+- `src/utils/` — `constants.ts` (width, endpoints, timeout, forecast days), `format.ts` (temperatures and Spanish dates), `colors.ts`, `strings.ts` (`sameName` case-insensitive comparison).
+- Menu matching the README exactly (options 1-9; 6 and 7 are the 7-day forecasts), weather cards, forecast card (max/min in yellow, first day labelled `hoy`), prompts, numbered-list helper. Menu and prompts are cyan, the temperature is yellow.
+- `src/utils/colors.ts` — ANSI helpers (`cyan`, `yellow`, `green`, `red`); no dependencies. Color switches off when `stdout` is not a TTY, `NO_COLOR` is set, or `TERM=dumb` (`FORCE_COLOR` overrides), so piped output and tests stay plain.
+- Tests live next to each module (`*.test.ts`); `src/cli.test.ts` spawns `src/index.ts`.
 - Saved coordinates are reused, so options 1 and 2 make only the forecast request per city.
 
 ## TypeScript quirks (tsconfig is strict + unusual)
