@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline/promises";
+import { cyan, red, yellow } from "./colors.ts";
 import type { City, Config, Unit, Weather } from "./types.ts";
 
 const WIDTH = 40;
@@ -77,7 +78,9 @@ export function renderMenu(config: Config): string {
     `  8. Ajustes (${unitLabel(config.unit)})`,
     "  9. Salir",
     BORDER,
-  ].join("\n");
+  ]
+    .map((line) => cyan(line))
+    .join("\n");
 }
 
 export function renderSettingsMenu(currentUnit: Unit): string {
@@ -86,7 +89,9 @@ export function renderSettingsMenu(currentUnit: Unit): string {
     `  Unidad actual: ${unitLabel(currentUnit)}`,
     "  1. Celsius (°C)",
     "  2. Fahrenheit (°F)",
-  ].join("\n");
+  ]
+    .map((line) => cyan(line))
+    .join("\n");
 }
 
 export function renderCityList(cities: City[], defaultCity: string | null): string {
@@ -99,7 +104,7 @@ export function renderCityList(cities: City[], defaultCity: string | null): stri
 }
 
 export function renderWeatherCard(city: City, weather: Weather, unit: Unit): string {
-  return `${renderCityLabel(city)}: ${formatTemperature(weather.temperature, unit)}`;
+  return `${renderCityLabel(city)}: ${yellow(formatTemperature(weather.temperature, unit))}`;
 }
 
 export async function askIndex(
@@ -107,13 +112,13 @@ export async function askIndex(
   message: string,
   max: number,
 ): Promise<number | null> {
-  const answer = (await prompter.ask(message))?.trim();
+  const answer = (await prompter.ask(cyan(message)))?.trim();
   if (!answer) {
     return null;
   }
   const value = Number.parseInt(answer, 10);
   if (!Number.isInteger(value) || value < 1 || value > max) {
-    console.log("  Opción inválida.");
+    console.log(red("  Opción inválida."));
     return null;
   }
   return value - 1;

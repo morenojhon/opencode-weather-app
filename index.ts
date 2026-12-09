@@ -1,4 +1,5 @@
 import { geocodeCity, getCurrentTemperature } from "./src/api.ts";
+import { cyan, green, red, yellow } from "./src/colors.ts";
 import {
   addCity,
   findCity,
@@ -30,23 +31,35 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function showError(message: string): void {
+  console.log(red(`  ${message}`));
+}
+
+function showWarning(message: string): void {
+  console.log(yellow(`  ${message}`));
+}
+
+function showSuccess(message: string): void {
+  console.log(green(`  ${message}`));
+}
+
 async function showWeather(city: City, config: Config): Promise<void> {
   try {
     const weather = await getCurrentTemperature(city, config.unit);
     console.log(`  ${renderWeatherCard(city, weather, config.unit)}`);
   } catch (error) {
-    console.log(`  ${describeError(error)}`);
+    showError(describeError(error));
   }
 }
 
 async function showDefaultWeather(config: Config): Promise<void> {
   if (!config.defaultCity) {
-    console.log("  No tienes una ciudad default. Usa la opción 5 para establecerla.");
+    showWarning("No tienes una ciudad default. Usa la opción 5 para establecerla.");
     return;
   }
   const city = findCity(config, config.defaultCity);
   if (!city) {
-    console.log("  La ciudad default ya no está guardada. Usa la opción 5 para establecer otra.");
+    showWarning("La ciudad default ya no está guardada. Usa la opción 5 para establecer otra.");
     return;
   }
   await showWeather(city, config);
@@ -54,7 +67,7 @@ async function showDefaultWeather(config: Config): Promise<void> {
 
 async function showAllWeather(config: Config): Promise<void> {
   if (config.cities.length === 0) {
-    console.log("  No tienes ciudades guardadas. Usa la opción 3 para agregar una.");
+    showWarning("No tienes ciudades guardadas. Usa la opción 3 para agregar una.");
     return;
   }
   for (const city of config.cities) {
@@ -63,7 +76,7 @@ async function showAllWeather(config: Config): Promise<void> {
 }
 
 async function searchAndAdd(config: Config): Promise<Config> {
-  const name = (await prompter.ask("  Nombre de la ciudad: "))?.trim();
+  const name = (await prompter.ask(cyan("  Nombre de la ciudad: ")))?.trim();
   if (!name) {
     return config;
   }
@@ -72,27 +85,27 @@ async function searchAndAdd(config: Config): Promise<Config> {
   try {
     found = await geocodeCity(name);
   } catch (error) {
-    console.log(`  ${describeError(error)}`);
+    showError(describeError(error));
     return config;
   }
 
   if (findCity(config, found.name)) {
-    console.log(`  ${found.name} ya está guardada.`);
+    showWarning(`${found.name} ya está guardada.`);
     return config;
   }
 
   let updated = await addCity(found);
-  console.log(`  Ciudad agregada: ${renderCityLabel(found)}.`);
+  showSuccess(`Ciudad agregada: ${renderCityLabel(found)}.`);
   if (!updated.defaultCity) {
     updated = await setDefaultCity(found.name);
-    console.log(`  ${found.name} queda como ciudad default.`);
+    showSuccess(`${found.name} queda como ciudad default.`);
   }
   return updated;
 }
 
 async function removeSavedCity(config: Config): Promise<Config> {
   if (config.cities.length === 0) {
-    console.log("  No tienes ciudades guardadas. Usa la opción 3 para agregar una.");
+    showWarning("No tienes ciudades guardadas. Usa la opción 3 para agregar una.");
     return config;
   }
 
@@ -105,13 +118,13 @@ async function removeSavedCity(config: Config): Promise<Config> {
   }
 
   const updated = await removeCity(city.name);
-  console.log(`  Ciudad eliminada: ${city.name}.`);
+  showSuccess(`Ciudad eliminada: ${city.name}.`);
   return updated;
 }
 
 async function changeDefaultCity(config: Config): Promise<Config> {
   if (config.cities.length === 0) {
-    console.log("  No tienes ciudades guardadas. Usa la opción 3 para agregar una.");
+    showWarning("No tienes ciudades guardadas. Usa la opción 3 para agregar una.");
     return config;
   }
 
@@ -124,23 +137,23 @@ async function changeDefaultCity(config: Config): Promise<Config> {
   }
 
   const updated = await setDefaultCity(city.name);
-  console.log(`  Ciudad default: ${city.name}.`);
+  showSuccess(`Ciudad default: ${city.name}.`);
   return updated;
 }
 
 async function changeSettings(config: Config): Promise<Config> {
   console.log(renderSettingsMenu(config.unit));
   const answer = (
-    await prompter.ask("  Nueva unidad (Enter para cancelar): ")
+    await prompter.ask(cyan("  Nueva unidad (Enter para cancelar): "))
   )?.trim();
   if (answer === "1" || answer === "2") {
     const unit: Unit = answer === "1" ? "c" : "f";
     const updated = await setUnit(unit);
-    console.log(`  Unidad establecida en ${unitLabel(unit)}.`);
+    showSuccess(`Unidad establecida en ${unitLabel(unit)}.`);
     return updated;
   }
   if (answer) {
-    console.log("  Opción inválida.");
+    showError("Opción inválida.");
   }
   return config;
 }
@@ -150,7 +163,7 @@ async function main(): Promise<void> {
 
   while (true) {
     console.log(renderMenu(config));
-    const answer = await prompter.ask("  Selecciona una opción: ");
+    const answer = await prompter.ask(cyan("  Selecciona una opción: "));
     if (answer === null) {
       break;
     }
@@ -180,7 +193,7 @@ async function main(): Promise<void> {
         return;
       default:
         if (choice !== "") {
-          console.log("  Opción inválida.");
+          showError("Opción inválida.");
         }
     }
   }
