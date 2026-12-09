@@ -1,4 +1,4 @@
-import type { City, Unit, Weather } from "./types.ts";
+import type { City, DailyForecast, Unit, Weather } from "./types.ts";
 
 const GEOCODING_ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_ENDPOINT = "https://api.open-meteo.com/v1/forecast";
@@ -19,14 +19,27 @@ export function geocodingUrl(name: string): string {
 }
 
 export function forecastUrl(city: City, unit: Unit): string {
+  const url = forecastBaseUrl(city, unit);
+  url.searchParams.set("current", "temperature_2m");
+  return url.toString();
+}
+
+export function dailyForecastUrl(city: City, unit: Unit): string {
+  const url = forecastBaseUrl(city, unit);
+  url.searchParams.set("daily", "temperature_2m_max,temperature_2m_min");
+  url.searchParams.set("forecast_days", "7");
+  url.searchParams.set("timezone", "auto");
+  return url.toString();
+}
+
+function forecastBaseUrl(city: City, unit: Unit): URL {
   const url = new URL(FORECAST_ENDPOINT);
   url.searchParams.set("latitude", String(city.latitude));
   url.searchParams.set("longitude", String(city.longitude));
-  url.searchParams.set("current", "temperature_2m");
   if (unit === "f") {
     url.searchParams.set("temperature_unit", "fahrenheit");
   }
-  return url.toString();
+  return url;
 }
 
 export async function geocodeCity(name: string, options: ApiOptions = {}): Promise<City> {
@@ -52,6 +65,40 @@ export async function getCurrentTemperature(
     throw new Error(`La respuesta del clima para ${city.name} no incluye la temperatura.`);
   }
   return { temperature };
+}
+
+export async function getDailyForecast(
+  city: City,
+  unit: Unit,
+  options: ApiOptions = {},
+): Promise<DailyForecast[]> {
+  const data = await requestJson(dailyForecastUrl(city, unit), options);
+  const daily = isRecord(data) ? data.daily : undefined;
+  const dates = isRecord(daily) ? daily.time : undefined;
+  const maxima = isRecord(daily) ? daily.temperature_2m_max : undefined;
+  const minima = isRecord(daily) ? daily.temperature_2m_min : undefined;
+  if (
+    !Array.isArray(dates) ||
+    !Array.isArray(maxima) ||
+    !Array.isArray(minima) ||
+    dates.length === 0 ||
+    dates.length !== maxima.length ||
+    dates.length !== minima.length
+  ) {
+    throw new Error(`La respuesta del pronóstico para ${city.name} no incluye los datos diarios.`);
+  }
+
+  const forecast: DailyForecast[] = [];
+  for (let index = 0; index < dates.length; index += 1) {
+    const date = dates[index];
+    const max = maxima[index];
+    const min = minima[index];
+    if (typeof date !== "string" || typeof max !== "number" || typeof min !== "number") {
+      throw new Error(`La respuesta del pronóstico para ${city.name} no incluye los datos diarios.`);
+    }
+    forecast.push({ date, max, min });
+  }
+  return forecast;
 }
 
 async function requestJson(url: string, options: ApiOptions): Promise<unknown> {

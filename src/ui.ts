@@ -1,9 +1,18 @@
 import { createInterface } from "node:readline/promises";
 import { cyan, red, yellow } from "./colors.ts";
-import type { City, Config, Unit, Weather } from "./types.ts";
+import type { City, Config, DailyForecast, Unit, Weather } from "./types.ts";
 
 const WIDTH = 40;
 const BORDER = "═".repeat(WIDTH);
+const WEEKDAY_FORMATTER = new Intl.DateTimeFormat("es", {
+  weekday: "short",
+  timeZone: "UTC",
+});
+const DAY_MONTH_FORMATTER = new Intl.DateTimeFormat("es", {
+  day: "2-digit",
+  month: "short",
+  timeZone: "UTC",
+});
 
 export interface Prompter {
   ask(message: string): Promise<string | null>;
@@ -75,6 +84,8 @@ export function renderMenu(config: Config): string {
     "  3. Buscar y agregar ciudad",
     "  4. Eliminar ciudad",
     "  5. Establecer ciudad default",
+    "  6. Pronóstico 7 días (default)",
+    "  7. Pronóstico 7 días (elegir ciudad)",
     `  8. Ajustes (${unitLabel(config.unit)})`,
     "  9. Salir",
     BORDER,
@@ -105,6 +116,19 @@ export function renderCityList(cities: City[], defaultCity: string | null): stri
 
 export function renderWeatherCard(city: City, weather: Weather, unit: Unit): string {
   return `${renderCityLabel(city)}: ${yellow(formatTemperature(weather.temperature, unit))}`;
+}
+
+export function renderForecastCard(city: City, forecast: DailyForecast[], unit: Unit): string {
+  const lines = [`  ${renderCityLabel(city)}: Pronóstico 7 días`];
+  forecast.forEach((day, index) => {
+    const date = new Date(`${day.date}T00:00:00Z`);
+    const label = index === 0 ? "hoy" : WEEKDAY_FORMATTER.format(date);
+    const dayMonth = DAY_MONTH_FORMATTER.format(date);
+    lines.push(
+      `  ${label.padEnd(5)}${dayMonth.padEnd(9)}máx ${yellow(formatTemperature(day.max, unit))}   mín ${yellow(formatTemperature(day.min, unit))}`,
+    );
+  });
+  return lines.join("\n");
 }
 
 export async function askIndex(

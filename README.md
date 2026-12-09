@@ -7,6 +7,7 @@ El objetivo de esta aplicación es que creemos una aplicación de consola que pi
 - Ingresar el nombre de una ciudad.
 - Guardar la ciudad por defecto.
 - Registrar varias otras ciudades para buscar el clima en esas otras ciudades.
+- Consultar el pronóstico de los próximos 7 días (máxima y mínima) de la ciudad default o de una ciudad guardada.
 
 ## Stack
 
@@ -41,6 +42,8 @@ Esta es la apariencia que deseamos crear
   3. Buscar y agregar ciudad
   4. Eliminar ciudad
   5. Establecer ciudad default
+  6. Pronóstico 7 días (default)
+  7. Pronóstico 7 días (elegir ciudad)
   8. Ajustes (°C)
   9. Salir
 ════════════════════════════════════════

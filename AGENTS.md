@@ -17,8 +17,8 @@ Bun's `readline/promises` hangs after the first `question()` when stdin is a pip
 ## Layout
 
 - `src/store.ts` — config at `~/.weather-cli/config.json`: `{ unit: "c" | "f", defaultCity: string | null, cities: City[] }`. Writes are atomic (tmp + rename); missing/corrupt/invalid config falls back to an empty config without deleting the file. `defaultCity` is a name resolved against `cities`, never a duplicated copy.
-- `src/api.ts` — geocoding (`count=1&language=es&format=json`) then forecast (`current=temperature_2m`, plus `temperature_unit=fahrenheit` for `"f"`); 10 s abort signal; `fetch` is injectable via options for tests.
-- `src/ui.ts` — menu matching the README exactly (options 1-5, 8, 9), weather cards, prompts, numbered-list helper. Menu and prompts are cyan, the temperature is yellow.
+- `src/api.ts` — geocoding (`count=1&language=es&format=json`) then forecast (`current=temperature_2m`, plus `temperature_unit=fahrenheit` for `"f"`); 10 s abort signal; `fetch` is injectable via options for tests. The 7-day forecast uses `daily=temperature_2m_max,temperature_2m_min&forecast_days=7&timezone=auto` so the days follow the city's local time.
+- `src/ui.ts` — menu matching the README exactly (options 1-9; 6 and 7 are the 7-day forecasts), weather cards, forecast card (max/min in yellow, first day labelled `hoy`), prompts, numbered-list helper. Menu and prompts are cyan, the temperature is yellow.
 - `src/colors.ts` — ANSI helpers (`cyan`, `yellow`, `green`, `red`); no dependencies. Color switches off when `stdout` is not a TTY, `NO_COLOR` is set, or `TERM=dumb` (`FORCE_COLOR` overrides), so piped output and tests stay plain.
 - Saved coordinates are reused, so options 1 and 2 make only the forecast request per city.
 
@@ -33,6 +33,6 @@ Bun's `readline/promises` hangs after the first `question()` when stdin is a pip
 
 - UI strings in Spanish; identifiers and comments in English.
 - Colors: cyan for menus/prompts, yellow for temperature and warnings, green for success, red for errors.
-- The README menu is the product spec: keep widths/labels and the 1-5, 8, 9 numbering (6 and 7 are intentionally unused).
+- The README menu is the product spec: keep widths/labels and the 1-9 numbering (options 6 and 7 are the 7-day forecasts).
 - No runtime dependencies — use Bun/Node built-ins (`fetch`, `node:fs/promises`, `node:readline/promises`) instead of adding libraries.
 - No lint/formatter configured; don't add ESLint/Prettier unless asked.

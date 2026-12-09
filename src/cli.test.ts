@@ -18,5 +18,6 @@ test("renders the menu and exits cleanly with piped input", async () => {
   expect(errorOutput).toBe("");
   expect(exitCode).toBe(0);
   expect(output).toContain("WEATHER CLI");
+  expect(output).toContain("6. Pronóstico 7 días (default)");
   expect(output).toContain("9. Salir");
 });

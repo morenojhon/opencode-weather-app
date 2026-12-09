@@ -1,4 +1,4 @@
-import { geocodeCity, getCurrentTemperature } from "./src/api.ts";
+import { geocodeCity, getCurrentTemperature, getDailyForecast } from "./src/api.ts";
 import { cyan, green, red, yellow } from "./src/colors.ts";
 import {
   addCity,
@@ -13,6 +13,7 @@ import {
   createPrompter,
   renderCityLabel,
   renderCityList,
+  renderForecastCard,
   renderMenu,
   renderSettingsMenu,
   renderWeatherCard,
@@ -73,6 +74,45 @@ async function showAllWeather(config: Config): Promise<void> {
   for (const city of config.cities) {
     await showWeather(city, config);
   }
+}
+
+async function showForecast(city: City, config: Config): Promise<void> {
+  try {
+    const forecast = await getDailyForecast(city, config.unit);
+    console.log(renderForecastCard(city, forecast, config.unit));
+  } catch (error) {
+    showError(describeError(error));
+  }
+}
+
+async function showDefaultForecast(config: Config): Promise<void> {
+  if (!config.defaultCity) {
+    showWarning("No tienes una ciudad default. Usa la opción 5 para establecerla.");
+    return;
+  }
+  const city = findCity(config, config.defaultCity);
+  if (!city) {
+    showWarning("La ciudad default ya no está guardada. Usa la opción 5 para establecer otra.");
+    return;
+  }
+  await showForecast(city, config);
+}
+
+async function showChosenForecast(config: Config): Promise<void> {
+  if (config.cities.length === 0) {
+    showWarning("No tienes ciudades guardadas. Usa la opción 3 para agregar una.");
+    return;
+  }
+
+  console.log(renderCityList(config.cities, config.defaultCity));
+  console.log("  (*) ciudad default");
+  const index = await askIndex(prompter, "  Número de ciudad para el pronóstico: ", config.cities.length);
+  const city = index === null ? undefined : config.cities[index];
+  if (!city) {
+    return;
+  }
+
+  await showForecast(city, config);
 }
 
 async function searchAndAdd(config: Config): Promise<Config> {
@@ -184,6 +224,12 @@ async function main(): Promise<void> {
         break;
       case "5":
         config = await changeDefaultCity(config);
+        break;
+      case "6":
+        await showDefaultForecast(config);
+        break;
+      case "7":
+        await showChosenForecast(config);
         break;
       case "8":
         config = await changeSettings(config);
