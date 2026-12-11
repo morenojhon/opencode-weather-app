@@ -4,7 +4,16 @@ import { setDefaultCity as saveDefaultCity } from "../storage/citiesStorage.ts";
 import { showSuccess, showWarning } from "../presentation/output.ts";
 import { selectCity } from "./listCities.ts";
 
-export async function setDefaultCity(prompter: Prompter, config: Config): Promise<Config> {
+export interface SetDefaultCityDeps {
+  setDefaultCity?: typeof saveDefaultCity;
+}
+
+export async function setDefaultCity(
+  prompter: Prompter,
+  config: Config,
+  deps: SetDefaultCityDeps = {},
+): Promise<Config> {
+  const persistDefault = deps.setDefaultCity ?? saveDefaultCity;
   if (config.cities.length === 0) {
     showWarning("No tienes ciudades guardadas. Usa la opción 3 para agregar una.");
     return config;
@@ -15,7 +24,7 @@ export async function setDefaultCity(prompter: Prompter, config: Config): Promis
     return config;
   }
 
-  const updated = await saveDefaultCity(city.name);
+  const updated = await persistDefault(city.name);
   showSuccess(`Ciudad default: ${city.name}.`);
   return updated;
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { colorEnabled, cyan, paint } from "./colors.ts";
+import { colorEnabled, cyan, paint } from "../../src/utils/colors.ts";
 
 const ORIGINAL = {
   FORCE_COLOR: process.env.FORCE_COLOR,
@@ -44,6 +44,18 @@ describe("colorEnabled", () => {
   test("is disabled with FORCE_COLOR=0", () => {
     process.env.FORCE_COLOR = "0";
     expect(colorEnabled()).toBe(false);
+  });
+
+  test("is disabled with FORCE_COLOR=false", () => {
+    process.env.FORCE_COLOR = "false";
+    expect(colorEnabled()).toBe(false);
+  });
+
+  test("FORCE_COLOR overrides NO_COLOR and TERM=dumb", () => {
+    process.env.FORCE_COLOR = "1";
+    process.env.NO_COLOR = "1";
+    process.env.TERM = "dumb";
+    expect(colorEnabled()).toBe(true);
   });
 
   test("is disabled with NO_COLOR", () => {

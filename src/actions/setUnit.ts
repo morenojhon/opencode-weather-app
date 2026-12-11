@@ -6,12 +6,21 @@ import { showError, showSuccess } from "../presentation/output.ts";
 import { cyan } from "../utils/colors.ts";
 import { unitLabel } from "../utils/format.ts";
 
-export async function setUnit(prompter: Prompter, config: Config): Promise<Config> {
+export interface SetUnitDeps {
+  saveUnit?: typeof saveUnit;
+}
+
+export async function setUnit(
+  prompter: Prompter,
+  config: Config,
+  deps: SetUnitDeps = {},
+): Promise<Config> {
+  const persistUnit = deps.saveUnit ?? saveUnit;
   console.log(renderSettingsMenu(config.unit));
   const answer = (await prompter.ask(cyan("  Nueva unidad (Enter para cancelar): ")))?.trim();
   if (answer === "1" || answer === "2") {
     const unit: Unit = answer === "1" ? "c" : "f";
-    const updated = await saveUnit(unit);
+    const updated = await persistUnit(unit);
     showSuccess(`Unidad establecida en ${unitLabel(unit)}.`);
     return updated;
   }

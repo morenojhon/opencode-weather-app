@@ -4,19 +4,11 @@ import {
   forecastUrl,
   getCurrentTemperature,
   getDailyForecast,
-} from "./weather.ts";
-import type { City } from "../types/City.ts";
+} from "../../src/api/weather.ts";
+import type { City } from "../../src/types/City.ts";
+import { stubFetch } from "../helpers/http.ts";
 
 const ottawa: City = { name: "Ottawa", latitude: 45.41117, longitude: -75.69812 };
-
-function stubFetch(payload: unknown, status = 200): { fetcher: typeof fetch; urls: string[] } {
-  const urls: string[] = [];
-  const fetcher = (async (input: string | URL | Request) => {
-    urls.push(String(input));
-    return new Response(JSON.stringify(payload), { status });
-  }) as unknown as typeof fetch;
-  return { fetcher, urls };
-}
 
 describe("forecastUrl", () => {
   test("requests the current temperature in Celsius by default", () => {
@@ -64,8 +56,30 @@ describe("getCurrentTemperature", () => {
     expect(new URL(String(urls[0])).searchParams.get("temperature_unit")).toBe("fahrenheit");
   });
 
+  test("accepts negative and zero temperatures", async () => {
+    const { fetcher } = stubFetch({ current: { temperature_2m: 0 } });
+
+    expect((await getCurrentTemperature(ottawa, "c", { fetch: fetcher })).temperature).toBe(0);
+  });
+
   test("throws when the payload has no current temperature", async () => {
     const { fetcher } = stubFetch({ current: {} });
+
+    await expect(getCurrentTemperature(ottawa, "c", { fetch: fetcher })).rejects.toThrow(
+      /no incluye la temperatura/,
+    );
+  });
+
+  test("throws when current is missing entirely", async () => {
+    const { fetcher } = stubFetch({});
+
+    await expect(getCurrentTemperature(ottawa, "c", { fetch: fetcher })).rejects.toThrow(
+      /no incluye la temperatura/,
+    );
+  });
+
+  test("throws when the temperature is not a number", async () => {
+    const { fetcher } = stubFetch({ current: { temperature_2m: "12.5" } });
 
     await expect(getCurrentTemperature(ottawa, "c", { fetch: fetcher })).rejects.toThrow(
       /no incluye la temperatura/,
@@ -101,9 +115,47 @@ describe("getDailyForecast", () => {
     );
   });
 
+  test("throws when daily is missing entirely", async () => {
+    const { fetcher } = stubFetch({});
+
+    await expect(getDailyForecast(ottawa, "c", { fetch: fetcher })).rejects.toThrow(
+      /no incluye los datos diarios/,
+    );
+  });
+
   test("throws when the daily arrays have different lengths", async () => {
     const { fetcher } = stubFetch({
       daily: { ...daily, temperature_2m_min: [4.5, 3.2] },
+    });
+
+    await expect(getDailyForecast(ottawa, "c", { fetch: fetcher })).rejects.toThrow(
+      /no incluye los datos diarios/,
+    );
+  });
+
+  test("throws when the daily arrays are empty", async () => {
+    const { fetcher } = stubFetch({
+      daily: { time: [], temperature_2m_max: [], temperature_2m_min: [] },
+    });
+
+    await expect(getDailyForecast(ottawa, "c", { fetch: fetcher })).rejects.toThrow(
+      /no incluye los datos diarios/,
+    );
+  });
+
+  test("throws when a date is not a string", async () => {
+    const { fetcher } = stubFetch({
+      daily: { ...daily, time: ["2026-12-09", 20261210, "2026-12-11"] },
+    });
+
+    await expect(getDailyForecast(ottawa, "c", { fetch: fetcher })).rejects.toThrow(
+      /no incluye los datos diarios/,
+    );
+  });
+
+  test("throws when a maximum or minimum is not a number", async () => {
+    const { fetcher } = stubFetch({
+      daily: { ...daily, temperature_2m_max: [12.5, "10.1", 8.4] },
     });
 
     await expect(getDailyForecast(ottawa, "c", { fetch: fetcher })).rejects.toThrow(
